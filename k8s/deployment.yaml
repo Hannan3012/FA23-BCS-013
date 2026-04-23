@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: heartrate-deployment
+  labels:
+    app: heartrate
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: heartrate
+  template:
+    metadata:
+      labels:
+        app: heartrate
+    spec:
+      containers:
+      - name: heartrate-app
+        image: hannan3012/FA23-BCS-013:latest
+        ports:
+        - containerPort: 5000
+        env:
+        - name: NODE_ENV
+          value: "production"
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "100m"
+          limits:
+            memory: "128Mi"
+            cpu: "200m"
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 5000
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 5000
+          initialDelaySeconds: 5
+          periodSeconds: 10

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardioSense | Heart Rate Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#05090c;--surf:#0d1b24;--surf2:#112233;--red:#ff2d55;--cyan:#00e5ff;--green:#00ff88;--amber:#ffaa00;--txt:#e8f4f8;--muted:#4a6a7a;--border:#1a3a4a}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Space Mono',monospace;background:var(--bg);color:var(--txt);min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:40px 40px;opacity:.25;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:1050px;margin:0 auto;padding:24px 18px}
+
+header{display:flex;align-items:center;justify-content:space-between;padding-bottom:20px;border-bottom:1px solid var(--border);margin-bottom:28px}
+.logo{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;letter-spacing:-0.5px}
+.logo span{color:var(--red)}
+.live-badge{display:flex;align-items:center;gap:8px;background:var(--surf);border:1px solid var(--border);padding:7px 14px;border-radius:100px;font-size:11px;letter-spacing:1px;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* ECG line */
+.ecg-box{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:22px}
+.ecg-label{font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:10px}
+canvas{width:100%;height:90px;display:block}
+
+/* BPM + Status */
+.main-row{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
+@media(max-width:580px){.main-row{grid-template-columns:1fr}}
+.card{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:28px;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--red),transparent)}
+.card-label{font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:6px;text-transform:uppercase}
+.bpm-big{font-family:'Syne',sans-serif;font-size:84px;font-weight:800;line-height:1;color:var(--red);text-shadow:0 0 40px rgba(255,45,85,.4);transition:all .3s}
+.bpm-unit{font-size:14px;color:var(--muted);margin-top:4px}
+.status-card{display:flex;flex-direction:column;justify-content:center;gap:14px}
+.status-badge2{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;padding:14px 20px;border-radius:8px;text-align:center;transition:all .4s}
+.normal{background:rgba(0,255,136,.08);color:var(--green);border:1px solid var(--green)}
+.high{background:rgba(255,45,85,.1);color:var(--red);border:1px solid var(--red)}
+.low{background:rgba(255,170,0,.1);color:var(--amber);border:1px solid var(--amber)}
+.range-hint{font-size:11px;color:var(--muted);text-align:center}
+
+/* Input */
+.input-box{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:22px}
+.sec-title{font-size:11px;letter-spacing:2px;color:var(--cyan);text-transform:uppercase;margin-bottom:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input[type=number]{flex:1;min-width:140px;background:var(--surf2);border:1px solid var(--border);border-radius:8px;padding:13px 16px;font-family:'Space Mono',monospace;font-size:18px;color:var(--txt);outline:none;transition:border .2s}
+input[type=number]:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,229,255,.07)}
+.btn{padding:13px 24px;border:none;border-radius:8px;font-family:'Space Mono',monospace;font-size:12px;font-weight:700;cursor:pointer;transition:all .2s;letter-spacing:1px;text-transform:uppercase}
+.btn-red{background:var(--red);color:#fff;box-shadow:0 4px 20px rgba(255,45,85,.3)}
+.btn-red:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(255,45,85,.45)}
+.btn-outline{background:var(--surf2);color:var(--cyan);border:1px solid rgba(0,229,255,.25)}
+.btn-outline:hover{border-color:var(--cyan)}
+.sim-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.sim-btn{padding:7px 14px;border-radius:6px;border:1px solid var(--border);background:var(--surf2);color:var(--muted);font-family:'Space Mono',monospace;font-size:11px;cursor:pointer;transition:all .2s}
+.sim-btn:hover{color:var(--txt);border-color:var(--muted)}
+
+/* Stats */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+@media(max-width:600px){.stats-row{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--surf);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat-val{font-family:'Syne',sans-serif;font-size:30px;font-weight:700;color:var(--cyan)}
+.stat-lbl{font-size:10px;letter-spacing:1.5px;color:var(--muted);margin-top:4px;text-transform:uppercase}
+
+/* History */
+.hist-box{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:24px}
+.hist-list{margin-top:14px;max-height:220px;overflow-y:auto}
+.hist-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:12px}
+.hist-item:last-child{border:none}
+.hist-bpm{font-family:'Syne',sans-serif;font-size:18px;font-weight:700}
+.tag{padding:3px 10px;border-radius:100px;font-size:10px;letter-spacing:1px}
+.tag.normal{background:rgba(0,255,136,.1);color:var(--green)}
+.tag.high{background:rgba(255,45,85,.1);color:var(--red)}
+.tag.low{background:rgba(255,170,0,.1);color:var(--amber)}
+.empty{color:var(--muted);font-size:12px;text-align:center;padding:20px 0}
+
+footer{margin-top:28px;padding-top:18px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:11px;color:var(--muted);flex-wrap:wrap;gap:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><span>Cardio</span>Sense &mdash; Heart Rate Monitor</div>
+    <div class="live-badge"><div class="dot"></div> LIVE MONITORING</div>
+  </header>
+
+  <div class="ecg-box">
+    <div class="ecg-label">ECG WAVEFORM</div>
+    <canvas id="ecg"></canvas>
+  </div>
+
+  <div class="main-row">
+    <div class="card">
+      <div class="card-label">Current BPM</div>
+      <div class="bpm-big" id="bpmDisplay">--</div>
+      <div class="bpm-unit">beats / minute</div>
+    </div>
+    <div class="card status-card">
+      <div class="card-label">Status</div>
+      <div class="status-badge2 normal" id="statusBadge">Awaiting Reading</div>
+      <div class="range-hint">Normal: 60–100 BPM &nbsp;|&nbsp; Resting adult</div>
+    </div>
+  </div>
+
+  <div class="input-box">
+    <div class="sec-title">Log Heart Rate</div>
+    <div class="row">
+      <input type="number" id="bpmInput" placeholder="Enter BPM (e.g. 72)" min="20" max="220">
+      <button class="btn btn-red" onclick="submitBPM()">LOG READING</button>
+      <button class="btn btn-outline" onclick="loadHistory()">REFRESH</button>
+    </div>
+    <div class="sim-row">
+      <span style="font-size:11px;color:var(--muted);align-self:center">Simulate:</span>
+      <button class="sim-btn" onclick="simulate(45)">LOW ❤ 45</button>
+      <button class="sim-btn" onclick="simulate(72)">NORMAL ❤ 72</button>
+      <button class="sim-btn" onclick="simulate(88)">ACTIVE ❤ 88</button>
+      <button class="sim-btn" onclick="simulate(120)">HIGH ❤ 120</button>
+      <button class="sim-btn" onclick="simulate(160)">DANGER ❤ 160</button>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat"><div class="stat-val" id="sAvg">--</div><div class="stat-lbl">Avg BPM</div></div>
+    <div class="stat"><div class="stat-val" id="sMin">--</div><div class="stat-lbl">Min BPM</div></div>
+    <div class="stat"><div class="stat-val" id="sMax">--</div><div class="stat-lbl">Max BPM</div></div>
+    <div class="stat"><div class="stat-val" id="sCount">0</div><div class="stat-lbl">Readings</div></div>
+  </div>
+
+  <div class="hist-box">
+    <div class="sec-title">Reading History</div>
+    <div class="hist-list" id="histList"><div class="empty">No readings yet. Log a BPM above.</div></div>
+  </div>
+
+  <footer>
+    <span>CardioSense v1.0 &mdash; FA23-BCS-013 &mdash; COMSATS University</span>
+    <span id="apiStatus">API: Connecting...</span>
+  </footer>
+</div>
+
+<script>
+const API = window.location.hostname === 'localhost' || window.location.hostname === ''
+  ? 'http://localhost:5000'
+  : ''; // same origin if served together
+
+// ECG Canvas
+const canvas = document.getElementById('ecg');
+const ctx = canvas.getContext('2d');
+let ecgData = [], ecgX = 0, animFrame;
+const BPM_PATTERN = [0,0,0,0.1,0.2,-0.3,1,-0.5,0.15,0.1,0.05,0,0,0,0,0,0,0,0,0];
+
+function resizeCanvas(){canvas.width=canvas.offsetWidth*window.devicePixelRatio||canvas.offsetWidth;canvas.height=90*window.devicePixelRatio||90;ctx.scale(window.devicePixelRatio||1,window.devicePixelRatio||1)}
+resizeCanvas();
+window.addEventListener('resize',resizeCanvas);
+
+let ecgSpeed = 72;
+function drawECG(){
+  const W=canvas.offsetWidth,H=90;
+  ctx.clearRect(0,0,W,H);
+  // Grid
+  ctx.strokeStyle='rgba(26,58,74,0.6)';ctx.lineWidth=1;
+  for(let x=0;x<W;x+=20){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+  for(let y=0;y<H;y+=20){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+  // ECG line
+  if(ecgData.length>2){
+    ctx.beginPath();ctx.strokeStyle='#ff2d55';ctx.lineWidth=2;ctx.shadowBlur=8;ctx.shadowColor='#ff2d55';
+    ctx.moveTo(0,ecgData[0]);
+    ecgData.forEach((y,i)=>{if(i>0)ctx.lineTo(i*(W/ecgData.length),y)});
+    ctx.stroke();ctx.shadowBlur=0;
+  }
+  // Advance
+  const mid=H/2,amp=30,period=Math.round(6000/ecgSpeed);
+  const t=ecgX%period;
+  const idx=Math.round((t/period)*BPM_PATTERN.length);
+  const val=mid-BPM_PATTERN[idx%BPM_PATTERN.length]*amp;
+  ecgData.push(val);
+  if(ecgData.length>W)ecgData.shift();
+  ecgX++;
+  animFrame=requestAnimationFrame(drawECG);
+}
+drawECG();
+
+function updateDisplay(bpm,status){
+  document.getElementById('bpmDisplay').textContent=bpm;
+  ecgSpeed=bpm;
+  const badge=document.getElementById('statusBadge');
+  badge.textContent=status;
+  badge.className='status-badge2';
+  if(status.includes('High')||status.includes('Tachy'))badge.classList.add('high');
+  else if(status.includes('Low')||status.includes('Brady'))badge.classList.add('low');
+  else badge.classList.add('normal');
+}
+
+async function submitBPM(){
+  const bpm=parseInt(document.getElementById('bpmInput').value);
+  if(!bpm||bpm<20||bpm>220){alert('Enter valid BPM (20-220)');return}
+  try{
+    const r=await fetch(`${API}/api/heartrate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bpm})});
+    const d=await r.json();
+    updateDisplay(d.bpm,d.status);
+    document.getElementById('bpmInput').value='';
+    loadHistory();loadStats();
+  }catch(e){
+    // Offline mode
+    let status='Normal';
+    if(bpm<60)status='Bradycardia (Low)';else if(bpm>100)status='Tachycardia (High)';
+    updateDisplay(bpm,status);
+    document.getElementById('apiStatus').textContent='API: Offline (demo mode)';
+  }
+}
+
+function simulate(bpm){
+  document.getElementById('bpmInput').value=bpm;
+  submitBPM();
+}
+
+async function loadHistory(){
+  try{
+    const r=await fetch(`${API}/api/heartrate/history`);
+    const data=await r.json();
+    const list=document.getElementById('histList');
+    if(!data.length){list.innerHTML='<div class="empty">No readings yet.</div>';return}
+    list.innerHTML=data.map(d=>{
+      const tag=d.status.includes('High')||d.status.includes('Tachy')?'high':d.status.includes('Low')||d.status.includes('Brady')?'low':'normal';
+      const t=new Date(d.timestamp).toLocaleTimeString();
+      return `<div class="hist-item"><span class="hist-bpm" style="color:var(--${tag==='normal'?'green':tag==='high'?'red':'amber'})">${d.bpm} <small style="font-size:12px;color:var(--muted)">BPM</small></span><span class="tag ${tag}">${d.status}</span><span style="color:var(--muted);font-size:11px">${t}</span></div>`;
+    }).join('');
+    document.getElementById('apiStatus').textContent='API: Connected ✓';
+  }catch(e){document.getElementById('apiStatus').textContent='API: Offline (demo mode)'}
+}
+
+async function loadStats(){
+  try{
+    const r=await fetch(`${API}/api/heartrate/stats`);
+    const d=await r.json();
+    document.getElementById('sAvg').textContent=d.avg||'--';
+    document.getElementById('sMin').textContent=d.min||'--';
+    document.getElementById('sMax').textContent=d.max||'--';
+    document.getElementById('sCount').textContent=d.count||0;
+  }catch(e){}
+}
+
+document.getElementById('bpmInput').addEventListener('keydown',e=>{if(e.key==='Enter')submitBPM()});
+loadHistory();loadStats();
+</script>
+</body>
+</html>
